@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="my">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>G&G Mark</title>
+  <style>
+    :root{--bg:#160d2b;--card:#241547;--accent:#7c4dff;--text:#f5f2ff;--muted:#b9add9}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);padding:16px}
+    .wrap{max-width:520px;margin:0 auto}
+    .card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px;border:1px solid rgba(255,255,255,.08)}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+    input,select,button{border-radius:10px;border:1px solid rgba(255,255,255,.15);padding:10px 12px;font-size:14px}
+    input,select{background:#120a24;color:var(--text);width:100%}
+    button{background:var(--accent);color:#fff;border:none;cursor:pointer;font-weight:600}
+    button.ghost{background:rgba(255,255,255,.08)}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .item{background:#190e33;border-radius:12px;padding:10px;border:1px solid rgba(255,255,255,.07)}
+    .badge{font-size:12px;color:var(--muted)}
+    .err{color:#ff8a80;font-size:13px;margin-top:6px}
+    .ok{color:#80cbc4;font-size:13px;margin-top:6px}
+    .modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+    .modal.open{display:flex}
+    .hide{display:none}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  
+  <div id="auth-box" class="card">
+    <div class="row">
+      <h2 id="brand-title" style="margin:0">G&G Mark</h2>
+      <button class="ghost" type="button" onclick="toggleLang()">EN / MY</button>
+    </div>
+    <p class="badge" id="auth-sub">အကောင့်ဝင်ပါ သို့မဟုတ် အသစ်မှတ်ပုံတင်ပါ</p>
+
+    <div class="row" style="margin-bottom:10px">
+      <button type="button" id="tab-login" onclick="setAuthMode('login')">Login</button>
+      <button type="button" class="ghost" id="tab-reg" onclick="setAuthMode('register')">Register</button>
+    </div>
+
+    <div id="reg-name-wrap" class="hide" style="margin-bottom:8px">
+      <input id="auth-name" placeholder="အမည်အပြည့်အစုံ" />
+      <div id="err-name" class="err"></div>
+    </div>
+
+    <div style="margin-bottom:8px">
+      <input id="auth-phone" placeholder="ဖုန်းနံပါတ် (အနည်းဆုံး ၇ လုံး)" inputmode="tel" />
+      <div id="err-phone" class="err"></div>
+    </div>
+
+    <div style="margin-bottom:10px">
+      <input id="auth-pwd" type="password" placeholder="စကားဝှက် (အနည်းဆုံး ၆ လုံး)" />
+      <div id="err-pwd" class="err"></div>
+    </div>
+
+    <button type="button" id="auth-submit" style="width:100%" onclick="submitAuth()">ဆက်သွားရန်</button>
+    <div id="auth-form-error" class="err"></div>
+    <div id="auth-ok" class="ok"></div>
+  </div>
+
+  <div id="app-box" class="hide">
+    <div class="card">
+      <div class="row">
+        <div>
+          <strong id="user-greeting"></strong>
+          <div class="badge" id="user-balance-text"></div>
+        </div>
+        <div class="row">
+          <button class="ghost" type="button" onclick="toggleLang()">EN / MY</button>
+          <button class="ghost" type="button" onclick="logout()">Logout</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button type="button" class="ghost" onclick="openWallet('deposit')">Deposit</button>
+        <button type="button" class="ghost" onclick="openWallet('withdraw')">Withdraw</button>
+        <a href="https://t.me/Know_2005" target="_blank" rel="noopener" style="color:#fff;background:#0088cc;padding:10px 12px;border-radius:10px;text-decoration:none;font-size:14px;font-weight:600">CS @Know_2005</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <select id="cat-filter" onchange="renderCatalog()" style="max-width:240px"></select>
+        <span class="badge" id="catalog-count"></span>
+      </div>
+      <div id="catalog-grid" class="grid"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 8px" id="orders-title">Orders</h3>
+      <div id="orders-list" class="badge"></div>
+    </div>
+  </div>
+</div>
+
+<div id="modal" class="modal" onclick="if(event.target===this)closeModal()">
+  <div class="card" style="max-width:420px;width:100%;margin:0">
+    <div id="modal-body"></div>
+    <button type="button" class="ghost" style="width:100%;margin-top:10px" onclick="closeModal()">ပိတ်ရန်</button>
+  </div>
+</div>
+<script>
+const CATEGORIES = [
+  { id: 'all', my: 'အားလုံး', en: 'All' },
+  { id: 'household', my: 'လူသုံးကုန်', en: 'Household' },
+  { id: 'furniture', my: 'ပရိဘောဂ', en: 'Furniture' },
+  { id: 'electronics', my: 'လျှပ်စစ်ပစ္စည်း', en: 'Electronics' },
+  { id: 'cosmetics', my: 'အလှကုန်', en: 'Cosmetics' },
+  { id: 'phones', my: 'ဖုန်း', en: 'Phones' },
+  { id: 'tv', my: 'TV', en: 'TV' },
+  { id: 'computers', my: 'ကွန်ပျူတာ', en: 'Computers' },
+  { id: 'consoles', my: 'ဂိမ်းစက်', en: 'Game Consoles' }
+];
+
+const CAT_META = {
+  household: { labelMy: 'လူသုံးကုန်', labelEn: 'Household', color: '#4dd0e1', names: ['Ceramic Mug','Glass Bowl','Vacuum Flask','Dish Rack','Storage Box','Laundry Basket','Microfiber Towel','Cutting Board','Non-stick Pan','Kettle','Spice Jar','Trash Bin','Wall Clock','Bath Mat','Iron Hanger'] },
+  furniture: { labelMy: 'ပရိဘောဂ', labelEn: 'Furniture', color: '#ffb74d', names: ['Study Desk','Ergonomic Chair','Bookshelf','Coffee Table','Bedside Lamp','Shoe Rack','Wardrobe Organizer','Folding Sofa','TV Stand','Bar Stool','Dining Chair','Wall Shelf','Ottoman','Cabinet','Mirror Stand'] },
+  electronics: { labelMy: 'လျှပ်စစ်ပစ္စည်း', labelEn: 'Electronics', color: '#7986cb', names: ['Air Fryer','Rice Cooker','Mini Fan','Power Bank','LED Lamp','Hair Dryer','Blender','Extension Plug','Smart Bulb','Humidifier','Toaster','Induction Stove','Vacuum Cleaner','Doorbell','Charger Hub'] },
+  cosmetics: { labelMy: 'အလှကုန်', labelEn: 'Cosmetics', color: '#f48fb1', names: ['Sunscreen SPF50','Hydrating Serum','Cleansing Foam','Lip Tint','Face Mask','Micellar Water','Hand Cream','Eyebrow Pencil','Setting Spray','Body Lotion','Sheet Mask Pack','Toner','Compact Powder','Hair Oil','Eye Cream'] },
+  phones: { labelMy: 'ဖုန်း', labelEn: 'Phones', color: '#81c784', names: ['Nova X1 5G','Pixel Pro Lite','Galaxy A55','Redmi Note S','Realme Neo','Oppo Reno Z','Vivo V-Series','Nothing Phone M','Honor Magic','Moto Edge','Poco X-Pro','iQOO Neo','Sony Xperia S','Asus Zen','Nord CE'] },
+  tv: { labelMy: 'TV', labelEn: 'TV', color: '#64b5f6', names: ['Bravia 43" 4K','QLED 55" Smart','Crystal UHD 50"','MiniLED 65"','Google TV 32"','OLED 48" HDR','Frameless 40"','Soundbar TV 55"','Portable TV 24"','Ultra 75" Cinema','Smart HD 32"','Neo QLED 50"'] },
+  computers: { labelMy: 'ကွန်ပျူတာ', labelEn: 'Computers', color: '#ba68c8', names: ['AirBook 14"','ProBook 15"','Creator Laptop 16"','Mini PC Ryzen','Gaming Tower','Ultrabook 13"','All-in-One 24"','Workstation X','Chromebook Plus','Student Laptop','Monitor 27" IPS','Mech Keyboard'] },
+  consoles: { labelMy: 'ဂိမ်းစက်', labelEn: 'Game Consoles', color: '#ff8a65', names: ['PlayStation 5 Slim','Xbox Series X','Switch OLED','Handheld Pro','DualSense Edge','VR Headset 2','Retro Arcade Box','Racing Wheel Kit','Flight Stick','Dock Station','Pro Controller','Portable Deck'] }
+};
+
+function makeSvgDataUrl(title, color) {
+  const safe = String(title).replace(/[<>&"]/g, '');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200"><rect width="320" height="200" rx="18" fill="#1b1035"/><circle cx="160" cy="86" r="44" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-width="2"/><text x="160" y="95" text-anchor="middle" fill="${color}" font-family="system-ui,sans-serif" font-size="24" font-weight="700">${safe.slice(0,2).toUpperCase()}</text><text x="160" y="156" text-anchor="middle" fill="#f5f2ff" font-family="system-ui,sans-serif" font-size="14">${safe.slice(0,24)}</text></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+const PRODUCTS = (() => {
+  const list = [];
+  let id = 1;
+  Object.entries(CAT_META).forEach(([cat, meta]) => {
+    meta.names.forEach((baseName, idx) => {
+      const price = Math.round((15 + ((id * 19) % 480)) / 5) * 5;
+      const commission = Math.max(2, Math.round(price * 0.08));
+      const title = `${baseName} #${idx + 1}`;
+      list.push({
+        id: 'P' + String(id).padStart(3, '0'),
+        cat,
+        name: title,
+        price,
+        commission,
+        img: makeSvgDataUrl(title, meta.color)
+      });
+      id++;
+    });
+  });
+  return list;
+})();
+
+const STORAGE_KEY = 'gg_mark_v1';
+let state = loadState();
+let authMode = 'login';
+
+function loadState() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    return {
+      lang: raw.lang || 'my',
+      users: Array.isArray(raw.users) ? raw.users : [],
+      currentPhone: raw.currentPhone || null,
+      ordersByPhone: raw.ordersByPhone && typeof raw.ordersByPhone === 'object' ? raw.ordersByPhone : {}
+    };
+  } catch {
+    return { lang: 'my', users: [], currentPhone: null, ordersByPhone: {} };
+  }
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function getCurrentUser() {
+  if (!state.currentPhone) return null;
+  return state.users.find(u => u.phone === state.currentPhone) || null;
+}
+
+function toggleLang() {
+  state.lang = state.lang === 'my' ? 'en' : 'my';
+  saveState();
+  syncUI();
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  clearAuthErrors();
+  document.getElementById('reg-name-wrap').classList.toggle('hide', mode !== 'register');
+  document.getElementById('tab-login').className = mode === 'login' ? '' : 'ghost';
+  document.getElementById('tab-reg').className = mode === 'register' ? '' : 'ghost';
+  syncUI();
+}
+
+function clearAuthErrors() {
+  ['err-name', 'err-phone', 'err-pwd', 'auth-form-error', 'auth-ok'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = '';
+  });
+}
+
+function submitAuth() {
+  clearAuthErrors();
+  const isMy = state.lang === 'my';
+  const name = document.getElementById('auth-name').value.trim();
+  const phone = document.getElementById('auth-phone').value.trim();
+  const pwd = document.getElementById('auth-pwd').value;
+
+  const digits = phone.replace(/\D/g, '');
+  if (authMode === 'register' && name.length < 2) {
+    document.getElementById('err-name').textContent = isMy ? 'အမည် ထည့်သွင်းပါ။' : 'Please enter your full name.';
+    return;
+  }
+  if (digits.length < 7) {
+    document.getElementById('err-phone').textContent = isMy ? 'မှန်ကန်သော ဖုန်းနံပါတ် ထည့်သွင်းပါ (အနည်းဆုံး ၇ လုံး)။' : 'Please enter a valid phone number (min 7 digits).';
+    return;
+  }
+  if (pwd.length < 6) {
+    document.getElementById('err-pwd').textContent = isMy ? 'စကားဝှက်သည် အနည်းဆုံး ၆ လုံး ရှိရပါမည်။' : 'Password must be at least 6 characters.';
+    return;
+  }
+
+  if (authMode === 'register') {
+    const normName = name.toLowerCase();
+    if (state.users.some(u => u.phone === digits)) {
+      document.getElementById('err-phone').textContent = isMy ? 'ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်။' : 'This phone number is already registered.';
+      return;
+    }
+    if (state.users.some(u => u.name.toLowerCase() === normName)) {
+      document.getElementById('err-name').textContent = isMy ? 'ဤအမည်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်။' : 'This name is already registered.';
+      return;
+    }
+    state.users.push({ name, phone: digits, pwd, balance: 0 });
+    state.currentPhone = digits;
+    state.ordersByPhone[digits] = state.ordersByPhone[digits] || [];
+    saveState();
+    document.getElementById('auth-ok').textContent = isMy ? 'မင်္ဂလာပါ! ကြိုဆိုပါတယ်။' : 'Registered and logged in!';
+    syncUI();
+  } else {
+    const user = state.users.find(u => u.phone === digits && u.pwd === pwd);
+    if (!user) {
+      document.getElementById('auth-form-error').textContent = isMy ? 'ဖုန်းနံပါတ် သို့မဟုတ် စကားဝှက် မှားယွင်းနေပါသည်။' : 'Incorrect phone number or password.';
+      return;
+    }
+    state.currentPhone = user.phone;
+    saveState();
+    syncUI();
+  }
+}
+
+function logout() {
+  state.currentPhone = null;
+  saveState();
+  syncUI();
+}
+
+function openWallet(type) {
+  const isMy = state.lang === 'my';
+  const title = type === 'deposit'
+    ? (isMy ? 'ငွေဖြည့်ရန် (Deposit)' : 'Deposit Balance')
+    : (isMy ? 'ငွေထုတ်ရန် (Withdraw)' : 'Withdraw Balance');
+  document.getElementById('modal-body').innerHTML = `
+    <h3 style="margin:0 0 8px">${title}</h3>
+    <input id="wallet-amt" type="number" min="1" placeholder="${isMy ? 'ပမာဏ ထည့်ပါ ($)' : 'Amount ($)'}" />
+    <div id="wallet-msg" class="err"></div>
+    <button type="button" style="width:100%;margin-top:10px" onclick="applyWallet('${type}')">${isMy ? 'အတည်ပြုရန်' : 'Confirm'}</button>
+  `;
+  document.getElementById('modal').classList.add('open');
+}
+
+function applyWallet(type) {
+  const user = getCurrentUser();
+  if (!user) return;
+  const isMy = state.lang === 'my';
+  const amt = Number(document.getElementById('wallet-amt').value);
+  const msg = document.getElementById('wallet-msg');
+  if (!amt || amt <= 0) {
+    msg.textContent = isMy ? 'မှန်ကန်သော ပမာဏ ထည့်ပါ။' : 'Enter a valid amount.';
+    return;
+  }
+  if (type === 'deposit') {
+    user.balance = +(user.balance + amt).toFixed(2);
+  } else {
+    if (user.balance < amt) {
+      const short = (amt - user.balance).toFixed(2);
+      msg.textContent = isMy ? `လက်ကျန်ငွေ မလောက်ပါ ($${short} လိုအပ်သည်)။` : `Insufficient balance (short by $${short}).`;
+      return;
+    }
+    user.balance = +(user.balance - amt).toFixed(2);
+  }
+  saveState();
+  closeModal();
+  syncUI();
+}
+
+function viewImage(id) {
+  const p = PRODUCTS.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('modal-body').innerHTML = `
+    <h3 style="margin:0 0 8px">${p.name}</h3>
+    <img src="${p.img}" alt="${p.name}" style="width:100%;border-radius:12px;display:block" />
+    <div class="badge" style="margin-top:8px">$${p.price} · +$${p.commission}</div>
+  `;
+  document.getElementById('modal').classList.add('open');
+}
+
+function buyProduct(id) {
+  const user = getCurrentUser();
+  const p = PRODUCTS.find(x => x.id === id);
+  if (!user || !p) return;
+  const isMy = state.lang === 'my';
+  if (user.balance < p.price) {
+    const short = (p.price - user.balance).toFixed(2);
+    document.getElementById('modal-body').innerHTML = `
+      <h3 style="margin:0 0 8px">${isMy ? 'လက်ကျန်ငွေ မလောက်ပါ' : 'Insufficient Balance'}</h3>
+      <p class="badge">${p.name} — $${p.price}</p>
+      <p class="err">${isMy ? `လက်ရှိလက်ကျန် $${user.balance.toFixed(2)} ဖြစ်ပြီး $${short} ထပ်လိုအပ်ပါသည်။` : `Current balance $${user.balance.toFixed(2)}; short by $${short}.`}</p>
+      <button type="button" style="width:100%" onclick="closeModal();openWallet('deposit')">${isMy ? 'ငွေဖြည့်ရန်' : 'Deposit Now'}</button>
+    `;
+    document.getElementById('modal').classList.add('open');
+    return;
+  }
+  user.balance = +(user.balance - p.price + p.commission).toFixed(2);
+  state.ordersByPhone[user.phone] = state.ordersByPhone[user.phone] || [];
+  state.ordersByPhone[user.phone].unshift({
+    id: 'ORD-' + Date.now().toString().slice(-6),
+    name: p.name,
+    price: p.price,
+    commission: p.commission
+  });
+  saveState();
+  syncUI();
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+}
+
+function renderCatalog() {
+  const cat = document.getElementById('cat-filter').value || 'all';
+  const items = cat === 'all' ? PRODUCTS : PRODUCTS.filter(p => p.cat === cat);
+  const isMy = state.lang === 'my';
+  document.getElementById('catalog-count').textContent = `${items.length} ${isMy ? 'ခု' : 'items'}`;
+  document.getElementById('catalog-grid').innerHTML = items.map(p => `
+    <div class="item">
+      <img src="${p.img}" alt="${p.name}" onclick="viewImage('${p.id}')" style="width:100%;height:96px;object-fit:cover;border-radius:8px;cursor:pointer;display:block" />
+      <div style="font-weight:600;font-size:13px;margin-top:6px">${p.name}</div>
+      <div class="badge">$${p.price} · +$${p.commission}</div>
+      <button type="button" style="width:100%;margin-top:6px;padding:7px" onclick="buyProduct('${p.id}')">${isMy ? 'ဝယ်ယူရန်' : 'Order'}</button>
+    </div>
+  `).join('');
+}
+
+function syncUI() {
+  const isMy = state.lang === 'my';
+  const sel = document.getElementById('cat-filter');
+  const prevCat = sel.value || 'all';
+  sel.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${isMy ? c.my : c.en}</option>`).join('');
+  sel.value = prevCat;
+
+  document.getElementById('auth-sub').textContent = isMy ? 'အကောင့်ဝင်ပါ သို့မဟုတ် အသစ်မှတ်ပုံတင်ပါ' : 'Login or register a new account';
+  document.getElementById('auth-name').placeholder = isMy ? 'အမည်အပြည့်အစုံ' : 'Full name';
+  document.getElementById('auth-phone').placeholder = isMy ? 'ဖုန်းနံပါတ် (အနည်းဆုံး ၇ လုံး)' : 'Phone (min 7 digits)';
+  document.getElementById('auth-pwd').placeholder = isMy ? 'စကားဝှက် (အနည်းဆုံး ၆ လုံး)' : 'Password (min 6 chars)';
+  document.getElementById('auth-submit').textContent = authMode === 'login' ? (isMy ? 'အကောင့်ဝင်ရန်' : 'Login') : (isMy ? 'မှတ်ပုံတင်ရန်' : 'Register');
+  document.getElementById('orders-title').textContent = isMy ? 'အော်ဒါမှတ်တမ်းများ' : 'Orders';
+
+  const user = getCurrentUser();
+  document.getElementById('auth-box').classList.toggle('hide', !!user);
+  document.getElementById('app-box').classList.toggle('hide', !user);
+  if (!user) return;
+
+  document.getElementById('user-greeting').textContent = `${isMy ? 'မင်္ဂလာပါ' : 'Hi'}, ${user.name}`;
+  document.getElementById('user-balance-text').textContent = `${isMy ? 'လက်ကျန်ငွေ' : 'Balance'}: $${user.balance.toFixed(2)}`;
+  renderCatalog();
+
+  const orders = state.ordersByPhone[user.phone] || [];
+  document.getElementById('orders-list').innerHTML = orders.length
+    ? orders.map(o => `<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)">${o.id} — ${o.name} ($${o.price}, +$${o.commission})</div>`).join('')
+    : (isMy ? 'အော်ဒါ မရှိသေးပါ။' : 'No orders yet.');
+}
+
+syncUI();
+</script>
+</body>
+</html>
